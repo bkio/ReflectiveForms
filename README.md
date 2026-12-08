@@ -1,16 +1,16 @@
 # ReflectiveForms
-![Tests](https://img.shields.io/badge/Tests-1768%2F1770%20passing-red)
+![Tests](https://img.shields.io/badge/Tests-1765%2F1766%20passing-brightgreen)
 
 A schema-driven admin panel framework. Define entities with C# attributes, get a full CRUD admin panel with a modern React frontend — auto-save, display conditions, nested repeaters, entity relations, locking, SSO, AI-powered features (centralized AI assistant with tool-calling, semantic search, sanity checks, NL filtering), OpenAPI spec generation, and more.
 ## Test Results
 
-**Last Updated:** 2026-12-08 14:52:08 UTC
+**Last Updated:** 2026-12-08 15:31:29 UTC
 
 | Metric | Count |
 |--------|-------|
-| **Tests Passed** | **1768** |
-| **Tests Failed** | **2** |
-| **Total Tests** | **1770** |
+| **Tests Passed** | **1765** |
+| **Tests Failed** | **1** |
+| **Total Tests** | **1766** |
 
 ## Preview
 
