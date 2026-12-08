@@ -9,7 +9,7 @@ namespace ReflectiveForms.Core.Models.ReservedEntityTypes;
 
 internal static class UserEntityHookOnChanged
 {
-    private static async Task OnUserUpsert(int id, EntityModel<UserEntityFieldsModel> newEntity, bool isCreate, CancellationToken cancellationToken)
+    private static async Task OnUserUpsert(int id, EntityModel<UserEntityFieldsModel> newEntity, bool isRename, CancellationToken cancellationToken)
     {
         var isUpdateNeeded = false;
 
@@ -41,9 +41,9 @@ internal static class UserEntityHookOnChanged
             fields.EmailAddress = loweredEmail;
         }
 
-        // Only fix author references across entity types on UPDATE —
-        // a brand-new user cannot be referenced by any existing entity.
-        if (!isCreate)
+        // Authored rows only copy the user's title, and finding them scans every entity type's peek-overview table, so only
+        // do it on a rename. A brand-new user cannot be referenced by any existing entity.
+        if (isRename)
         {
             var relevantEntityTypes
                 = RfConfiguration.EntityNameToConfiguration.Keys.Where(eName => eName is not
@@ -103,6 +103,10 @@ internal static class UserEntityHookOnChanged
         }
     }
 
-    internal static async Task OnUserUpdated(PostUpdateHookModel<UserEntityFieldsModel> hookModel, CancellationToken cancellationToken) => await OnUserUpsert(hookModel.Id, hookModel.NewFinalBody, false, cancellationToken);
-    internal static async Task OnUserCreated(PostCreateHookModel<UserEntityFieldsModel> hookModel, CancellationToken cancellationToken) => await OnUserUpsert(hookModel.NewId, hookModel.FinalBody, true, cancellationToken);
+    internal static async Task OnUserUpdated(PostUpdateHookModel<UserEntityFieldsModel> hookModel, CancellationToken cancellationToken)
+    {
+        var isRename = !string.Equals(hookModel.OldBody.Title.Text, hookModel.NewFinalBody.Title.Text, StringComparison.Ordinal);
+        await OnUserUpsert(hookModel.Id, hookModel.NewFinalBody, isRename, cancellationToken);
+    }
+    internal static async Task OnUserCreated(PostCreateHookModel<UserEntityFieldsModel> hookModel, CancellationToken cancellationToken) => await OnUserUpsert(hookModel.NewId, hookModel.FinalBody, false, cancellationToken);
 }

@@ -444,7 +444,7 @@ public class EntityRepositoryService
         body[EntityModelAttributes.Id] = id;
 
         JObject? result;
-        JObject? oldObject;
+        JObject oldObject;
 
         FixBodyForMustHaveFields(entityName, body);
         {
@@ -466,11 +466,11 @@ public class EntityRepositoryService
             {
                 return OperationResult<JObject>.Failure($"EntityRepository->UpdateOneAsync: GetItemAsync has failed. Id: {id} Entity Name: {entityName}", getItemResult.StatusCode);
             }
-            oldObject = getItemResult.Data;
-            if (oldObject == null)
+            if (getItemResult.Data == null)
             {
                 return OperationResult<JObject>.Failure($"EntityRepository->UpdateOneAsync: Entity does not exist. Id: {id} Entity Name: {entityName}", HttpStatusCode.NotFound);
             }
+            oldObject = getItemResult.Data;
             async Task<OperationResult<JObject>> RevertBackUpdate(string error)
             {
                 var revertBackUpdateResult = await _db.UpdateItemAsync(
@@ -689,7 +689,11 @@ public class EntityRepositoryService
                 return OperationResult<JObject>.Failure(error, HttpStatusCode.InternalServerError);
             }
 
-            var fixOthersResult = await FixTheUpdateForOthersThatHaveReferenceToThisAsync(entityName, id, result.NotNull(), cancellationToken);
+            // Other rows only copy this entity's rendered title (a child's parent name, a category or tag name), and finding them
+            // scans a whole peek-overview table inside this mutex, so an update that leaves the title alone must not do it.
+            var fixOthersResult = TitleRenderedChanged(oldObject, result.NotNull())
+                ? await FixTheUpdateForOthersThatHaveReferenceToThisAsync(entityName, id, result.NotNull(), cancellationToken)
+                : OperationResult<bool>.Success(true);
             if (!fixOthersResult.IsSuccessful)
             {
                 return
@@ -800,11 +804,18 @@ public class EntityRepositoryService
         });
     }
 
+    internal static bool TitleRenderedChanged(JObject oldBody, JObject newBody)
+        => !string.Equals(GetTitleRendered(oldBody), GetTitleRendered(newBody), StringComparison.Ordinal);
+
+    private static string? GetTitleRendered(JObject body)
+        => body.TryGetTypedValue(EntityModelAttributes.Title, out JObject? titleObject)
+           && titleObject.NotNull().TryGetTypedValue(EntityModelAttributes.TitleRendered, out string? titleRendered)
+            ? titleRendered
+            : null;
+
     private async Task<OperationResult<bool>> FixTheUpdateForOthersThatHaveReferenceToThisAsync(string entityName, int id, JObject body, CancellationToken cancellationToken)
     {
-        if (!body.TryGetTypedValue(EntityModelAttributes.Title, out JObject? titleObject)
-            || !titleObject.NotNull().TryGetTypedValue(EntityModelAttributes.TitleRendered, out string? titleRendered))
-            titleRendered = null;
+        var titleRendered = GetTitleRendered(body);
 
         var isForCategories = entityName is RfReservedEntities.CategoriesEntityName;
         var isForTags = entityName is RfReservedEntities.TagsEntityName;
@@ -826,7 +837,7 @@ public class EntityRepositoryService
             $"{EntityModelAttributes.Parent}_{EntityModelAttributes.Id}",
             false,
             id,
-            "Parent",
+            EntityModelAttributes.Parent,
             titleRendered ?? $"Parent: {id}",
             cancellationToken);
     }
