@@ -6,7 +6,8 @@ on:
 
 jobs:
   test-and-publish:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, where "playwright install" fails and nothing gets published.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
